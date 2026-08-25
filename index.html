@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>الصحاب - مدير البطولات المتصل</title>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #0d1b2a 0%, #1b263b 50%, #415a77 100%);
+    min-height: 100vh;
+    color: #fff;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .app-container { max-width: 480px; margin: 0 auto; padding: 16px; padding-bottom: 80px; }
+  .header {
+    text-align: center;
+    padding: 20px 0 10px;
+    border-bottom: 2px solid rgba(255,255,255,0.1);
+    margin-bottom: 16px;
+  }
+  .header h1 { font-size: 2.2rem; color: #e9c46a; text-shadow: 0 0 20px rgba(233,196,106,0.4); letter-spacing: 2px; }
+  .header .subtitle { color: #e76f51; font-size: 1rem; margin-top: 4px; font-weight: bold; }
+  .header .trophy-name { color: #aaa; font-size: 0.85rem; margin-top: 6px; min-height: 20px; }
+  .header .connection-status { font-size: 0.75rem; margin-top: 4px; }
+  .online { color: #2a9d8f; }
+  .offline { color: #e76f51; }
+
+  .card {
+    background: rgba(255,255,255,0.06);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
+    border: 1px solid rgba(255,255,255,0.08);
+    backdrop-filter: blur(10px);
+  }
+  .card-title { font-size: 1.1rem; color: #e9c46a; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; font-weight: bold; }
+
+  input[type="text"], input[type="number"] {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(0,0,0,0.3);
+    color: #fff;
+    font-size: 1rem;
+    margin-bottom: 10px;
+    outline: none;
+    transition: all 0.3s;
+    text-align: right;
+  }
+  input:focus { border-color: #e9c46a; box-shadow: 0 0 0 3px rgba(233,196,106,0.2); }
+  input::placeholder { color: #888; }
+
+  .btn {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn-primary { background: linear-gradient(135deg, #e9c46a, #d4a373); color: #1a1a2e; box-shadow: 0 4px 15px rgba(233,196,106,0.4); }
+  .btn-primary:active { transform: scale(0.97); }
+  .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+  .btn-success { background: linear-gradient(135deg, #2a9d8f, #21867a); color: white; box-shadow: 0 4px 15px rgba(42,157,143,0.4); }
+  .btn-danger { background: linear-gradient(135deg, #e76f51, #c65d42); color: white; }
+  .btn-small { padding: 8px 14px; font-size: 0.85rem; width: auto; display: inline-flex; margin-bottom: 0; }
+
+  .player-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .player-chip {
+    background: linear-gradient(135deg, #1b263b, #0d1b2a);
+    padding: 8px 14px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid rgba(233,196,106,0.3);
+    animation: popIn 0.3s ease;
+  }
+  .player-chip .host { color: #2a9d8f; font-size: 0.7rem; }
+  @keyframes popIn { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .player-chip .remove { color: #e76f51; cursor: pointer; font-weight: bold; font-size: 1.1rem; }
+
+  .schedule-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .schedule-table th {
+    background: rgba(233,196,106,0.15);
+    color: #e9c46a;
+    padding: 10px 6px;
+    font-size: 0.8rem;
+    border-bottom: 2px solid rgba(233,196,106,0.3);
+    position: sticky;
+    top: 0;
+  }
+  .schedule-table td {
+    padding: 10px 6px;
+    text-align: center;
+    font-size: 0.85rem;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .schedule-table tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+  .schedule-table tr:hover { background: rgba(233,196,106,0.08); }
+  .schedule-table .match-num { color: #e9c46a; font-weight: bold; font-size: 0.75rem; }
+  .schedule-table .team-cell { font-weight: bold; }
+  .schedule-table .vs-cell { color: #e76f51; font-weight: bold; font-size: 0.8rem; }
+  .schedule-table .round-cell { color: #2a9d8f; font-weight: bold; }
+  .schedule-table .status-dot {
+    width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+  }
+  .status-pending { background: #f4a261; }
+  .status-done { background: #2a9d8f; }
+  .schedule-table input[type="number"] {
+    width: 40px; padding: 6px; text-align: center; margin: 0; font-size: 0.85rem;
+  }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px; }
+  .tab {
+    padding: 10px 16px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: #aaa;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.3s;
+    font-size: 0.9rem;
+  }
+  .tab.active { background: #e9c46a; color: #1a1a2e; border-color: #e9c46a; font-weight: bold; }
+
+  .hidden { display: none !important; }
+  .fade-in { animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  .standings-table { width: 100%; border-collapse: collapse; }
+  .standings-table th, .standings-table td { padding: 10px 6px; text-align: center; font-size: 0.85rem; }
+  .standings-table th { color: #e9c46a; border-bottom: 2px solid rgba(233,196,106,0.3); }
+  .standings-table tr:nth-child(even) { background: rgba(255,255,255,0.03); }
+  .standings-table .rank { font-weight: bold; color: #e9c46a; }
+  .standings-table .points { font-weight: bold; color: #2a9d8f; font-size: 1.1rem; }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  .stat-box {
+    background: rgba(0,0,0,0.25);
+    border-radius: 12px;
+    padding: 12px;
+    text-align: center;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .stat-box .value { font-size: 1.4rem; font-weight: bold; color: #e9c46a; }
+  .stat-box .label { font-size: 0.7rem; color: #888; margin-top: 4px; }
+
+  .filter-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    overflow-x: auto;
+  }
+  .filter-btn {
+    padding: 6px 14px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: #aaa;
+    cursor: pointer;
+    white-space: nowrap;
+    font-size: 0.8rem;
+  }
+  .filter-btn.active { background: #e9c46a; color: #1a1a2e; border-color: #e9c46a; font-weight: bold; }
+
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .player-highlight { color: #e9c46a !important; font-weight: bold; }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #e9c46a;
+    color: #1a1a2e;
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-weight: bold;
+    z-index: 1000;
+    transition: transform 0.3s ease;
+    box-shadow: 0 4px 20px rgba(233,196,106,0.4);
+    text-align: center;
+    min-width: 200px;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: #666; }
+  .winner-badge {
+    background: linear-gradient(135deg, #ffd700, #ffaa00);
+    color: #1a1a2e;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 0.7rem;
+    font-weight: bold;
+    margin-right: 6px;
+  }
+
+  .code-display {
+    background: rgba(233,196,106,0.15);
+    border: 2px dashed #e9c46a;
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+    font-size: 1.8rem;
+    font-weight: bold;
+    color: #e9c46a;
+    letter-spacing: 4px;
+    margin: 10px 0;
+  }
+  .code-display .label { font-size: 0.8rem; color: #aaa; letter-spacing: 0; margin-bottom: 4px; }
+
+  .share-buttons { display: flex; gap: 8px; margin-top: 10px; }
+  .share-btn { flex: 1; padding: 10px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; }
+  .share-wa { background: #25d366; color: white; }
+  .share-copy { background: rgba(255,255,255,0.1); color: #fff; }
+
+  .lobby-info { text-align: center; padding: 20px; }
+  .lobby-info .code-big { font-size: 2.5rem; color: #e9c46a; font-weight: bold; letter-spacing: 6px; }
+  .lobby-info .waiting { color: #888; margin-top: 10px; }
+  .lobby-info .players-count { color: #2a9d8f; font-weight: bold; margin-top: 8px; }
+
+  .live-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(42,157,143,0.2);
+    color: #2a9d8f;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: bold;
+  }
+  .live-dot {
+    width: 8px; height: 8px;
+    background: #2a9d8f;
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+</style>
+<base target="_blank">
+</head>
+<body>
+<div class="app-container">
+  <div class="header">
+    <h1>👬 الصحاب</h1>
+    <div class="subtitle">مدير البطولات المتصل</div>
+    <div class="trophy-name" id="trophyNameDisplay"></div>
+    <div class="connection-status" id="connStatus"></div>
+  </div>
+
+  <!-- LOGIN / JOIN -->
+  <div id="login-tab" class="tab-content fade-in">
+    <div class="card">
+      <div class="card-title">🎮 انضم للبطولة</div>
+      <input type="text" id="joinCode" placeholder="كود البطولة (مثال: ABC123)" maxlength="6" style="text-align:center;font-size:1.2rem;letter-spacing:4px;">
+      <input type="text" id="joinName" placeholder="اسمك">
+      <button class="btn btn-success" onclick="joinTournament()">انضم للبطولة</button>
+      <div style="text-align:center;color:#888;margin:10px 0;">— أو —</div>
+      <button class="btn btn-primary" onclick="showCreate()">🏆 اعمل بطولة جديدة</button>
+    </div>
+  </div>
+
+  <!-- CREATE TOURNAMENT -->
+  <div id="create-tab" class="tab-content hidden">
+    <div class="card">
+      <div class="card-title">🏆 بطولة جديدة</div>
+      <input type="text" id="createName" placeholder="اسم البطولة">
+      <input type="text" id="createHost" placeholder="اسمك (منظم البطولة)">
+      <div class="checkbox-row" style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+        <input type="checkbox" id="createDouble" checked style="width:20px;height:20px;accent-color:#e9c46a;">
+        <label for="createDouble" style="color:#ccc;font-size:0.9rem;">ذهاب وإياب</label>
+      </div>
+      <button class="btn btn-success" onclick="createTournament()">🎲 إنشاء البطولة</button>
+      <button class="btn btn-secondary" onclick="switchTab('login')">رجوع</button>
+    </div>
+  </div>
+
+  <!-- LOBBY -->
+  <div id="lobby-tab" class="tab-content hidden">
+    <div class="card">
+      <div class="lobby-info">
+        <div class="label" style="color:#888;font-size:0.9rem;">كود البطولة</div>
+        <div class="code-big" id="lobbyCode">---</div>
+        <div class="players-count" id="lobbyPlayers">0 لاعب</div>
+        <div class="waiting">بانتظار اللاعبين...<br>ابعت الكود للصحاب!</div>
+      </div>
+
+      <div class="share-buttons">
+        <button class="share-btn share-wa" onclick="shareWhatsApp()">📱 واتساب</button>
+        <button class="share-btn share-copy" onclick="copyCode()">📋 نسخ</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">👥 اللاعبين المتصلين</div>
+      <div class="player-list" id="lobbyPlayerList"></div>
+    </div>
+
+    <button class="btn btn-success" onclick="startTournament()" id="startBtn" style="display:none;">
+      ▶️ ابدأ البطولة
+    </button>
+    <button class="btn btn-danger" onclick="leaveTournament()">🚪 خروج</button>
+  </div>
+
+  <!-- MAIN APP TABS -->
+  <div id="app-tabs" class="hidden">
+    <div class="tabs">
+      <div class="tab active" onclick="switchAppTab('schedule')">📋 الجدول</div>
+      <div class="tab" onclick="switchAppTab('standings')">📊 الترتيب</div>
+      <div class="tab" onclick="switchAppTab('players')">👥 اللاعبين</div>
+    </div>
+
+    <div id="app-schedule" class="tab-content fade-in">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div class="card-title" style="margin:0;">⚽ المباريات</div>
+          <div class="live-indicator"><span class="live-dot"></span> مباشر</div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box"><div class="value" id="totalMatches">0</div><div class="label">المباريات</div></div>
+          <div class="stat-box"><div class="value" id="playedMatches">0</div><div class="label">تم لعبها</div></div>
+          <div class="stat-box"><div class="value" id="remainingMatches">0</div><div class="label">متبقية</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="filter-row" id="playerFilter"></div>
+        <div class="table-scroll">
+          <table class="schedule-table">
+            <thead><tr><th>#</th><th>الجولة</th><th>اللاعب 1</th><th></th><th>اللاعب 2</th><th>النتيجة</th><th></th></tr></thead>
+            <tbody id="scheduleBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="app-standings" class="tab-content hidden">
+      <div class="card">
+        <div class="card-title">📊 جدول الترتيب</div>
+        <table class="standings-table">
+          <thead><tr><th>#</th><th>اللاعب</th><th>لعب</th><th>ف</th><th>ت</th><th>خ</th><th>نقاط</th></tr></thead>
+          <tbody id="standingsBody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-title">📈 إحصائيات</div>
+        <div id="quickStats"></div>
+      </div>
+    </div>
+
+    <div id="app-players" class="tab-content hidden">
+      <div class="card">
+        <div class="card-title">👥 اللاعبين المتصلين</div>
+        <div class="player-list" id="appPlayerList"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">🎮 معلومات البطولة</div>
+        <div style="color:#aaa;font-size:0.9rem;line-height:2;">
+          <div>الاسم: <span style="color:#e9c46a;font-weight:bold;" id="infoName">-</span></div>
+          <div>الكود: <span style="color:#e9c46a;font-weight:bold;" id="infoCode">-</span></div>
+          <div>المنظم: <span style="color:#fff;" id="infoHost">-</span></div>
+          <div>النوع: <span style="color:#fff;" id="infoType">-</span></div>
+        </div>
+      </div>
+      <button class="btn btn-danger" onclick="leaveTournament()">🚪 خروج من البطولة</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================== FIREBASE CONFIG (YOURS) =====================
+const firebaseConfig = {
+  apiKey: "AIzaSyDaXVpBCBK8jpGCK0zY1fqRNqxEM1f-iY4",
+  authDomain: "sahaba-tournament.firebaseapp.com",
+  databaseURL: "https://sahaba-tournament-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "sahaba-tournament",
+  storageBucket: "sahaba-tournament.firebasestorage.app",
+  messagingSenderId: "895520224905",
+  appId: "1:895520224905:web:59bb4440eef5d342e67858"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ===================== GLOBAL STATE =====================
+let currentTournament = null;
+let myName = '';
+let isHost = false;
+let currentFilter = 'all';
+let tournamentData = null;
+let unsubscribe = null;
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+  document.getElementById(tab + '-tab').classList.remove('hidden');
+}
+
+function switchAppTab(tab) {
+  document.querySelectorAll('#app-tabs .tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('#app-tabs .tab-content').forEach(t => t.classList.add('hidden'));
+  event.target.classList.add('active');
+  document.getElementById('app-' + tab).classList.remove('hidden');
+}
+
+// ===================== CREATE =====================
+function showCreate() {
+  document.getElementById('login-tab').classList.add('hidden');
+  document.getElementById('create-tab').classList.remove('hidden');
+}
+
+function generateCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+function createTournament() {
+  const name = document.getElementById('createName').value.trim();
+  const host = document.getElementById('createHost').value.trim();
+  const double = document.getElementById('createDouble').checked;
+
+  if (!name || !host) { showToast('اكمل البيانات!'); return; }
+
+  myName = host;
+  isHost = true;
+  const code = generateCode();
+  currentTournament = code;
+
+  const tournament = {
+    name: name,
+    host: host,
+    code: code,
+    doubleRound: double,
+    createdAt: Date.now(),
+    status: 'lobby',
+    players: { [host]: { name: host, joinedAt: Date.now(), online: true } },
+    matches: {},
+    rounds: {},
+    scores: {}
+  };
+
+  db.ref('tournaments/' + code).set(tournament)
+    .then(() => {
+      showToast('تم إنشاء البطولة!');
+      enterLobby(code);
+    })
+    .catch(e => showToast('خطأ: ' + e.message));
+}
+
+// ===================== JOIN =====================
+function joinTournament() {
+  const code = document.getElementById('joinCode').value.trim().toUpperCase();
+  const name = document.getElementById('joinName').value.trim();
+
+  if (!code || !name) { showToast('اكمل البيانات!'); return; }
+
+  db.ref('tournaments/' + code).once('value').then(snap => {
+    const data = snap.val();
+    if (!data) { showToast('كود البطولة غلط!'); return; }
+    if (data.status !== 'lobby') { showToast('البطولة بدأت بالفعل!'); return; }
+    if (data.players && Object.keys(data.players).length >= 20) { showToast('البطولة ممتلئة!'); return; }
+
+    myName = name;
+    isHost = (data.host === name);
+    currentTournament = code;
+
+    db.ref('tournaments/' + code + '/players/' + name).set({
+      name: name,
+      joinedAt: Date.now(),
+      online: true
+    }).then(() => {
+      showToast('تم الانضمام!');
+      enterLobby(code);
+    });
+  });
+}
+
+// ===================== LOBBY =====================
+function enterLobby(code) {
+  switchTab('lobby');
+  document.getElementById('lobbyCode').textContent = code;
+
+  db.ref('tournaments/' + code + '/players').on('value', snap => {
+    const players = snap.val() || {};
+    const list = Object.values(players);
+    document.getElementById('lobbyPlayers').textContent = list.length + ' لاعب';
+    document.getElementById('lobbyPlayerList').innerHTML = list.map(p => `
+      <div class="player-chip">
+        ${p.name} ${p.name === myName ? '(أنت)' : ''}
+        ${p.name === tournamentData?.host ? '<span class="host">👑منظم</span>' : ''}
+      </div>
+    `).join('');
+
+    if (isHost && list.length >= 3) {
+      document.getElementById('startBtn').style.display = 'flex';
+    }
+  });
+
+  db.ref('tournaments/' + code + '/status').on('value', snap => {
+    if (snap.val() === 'active') {
+      enterTournament(code);
+    }
+  });
+}
+
+function shareWhatsApp() {
+  const text = 'انضم لبطولة الصحاب! 🏆\nالكود: ' + currentTournament;
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+}
+
+function copyCode() {
+  navigator.clipboard.writeText(currentTournament).then(() => showToast('تم نسخ الكود!'));
+}
+
+// ===================== START TOURNAMENT =====================
+function startTournament() {
+  if (!isHost) return;
+
+  db.ref('tournaments/' + currentTournament).once('value').then(snap => {
+    const data = snap.val();
+    const playerNames = Object.keys(data.players || {});
+
+    if (playerNames.length < 3) { showToast('لازم 3 لاعبين على الأقل!'); return; }
+
+    const double = data.doubleRound;
+    let allPairings = [];
+    for (let i = 0; i < playerNames.length; i++) {
+      for (let j = i + 1; j < playerNames.length; j++) {
+        allPairings.push([playerNames[i], playerNames[j]]);
+        if (double) allPairings.push([playerNames[j], playerNames[i]]);
+      }
+    }
+
+    // Shuffle
+    for (let i = allPairings.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [allPairings[i], allPairings[j]] = [allPairings[j], allPairings[i]];
+    }
+
+    const matches = {};
+    let remaining = allPairings.map((m, idx) => ({ id: idx, home: m[0], away: m[1], homeScore: '', awayScore: '', played: false, round: 0 }));
+    let roundIdx = 0;
+    const rounds = {};
+
+    while (remaining.length > 0) {
+      let round = [];
+      let roundPlayers = new Set();
+      let i = 0;
+      while (i < remaining.length) {
+        const m = remaining[i];
+        if (!roundPlayers.has(m.home) && !roundPlayers.has(m.away)) {
+          round.push(m);
+          roundPlayers.add(m.home);
+          roundPlayers.add(m.away);
+          remaining.splice(i, 1);
+        } else { i++; }
+      }
+      if (round.length === 0) { round.push(remaining.shift()); }
+      round.forEach(m => m.round = roundIdx);
+      rounds[roundIdx] = round.map(m => m.id);
+      roundIdx++;
+    }
+
+    allPairings.forEach((m, idx) => {
+      matches[idx] = { id: idx, home: m[0], away: m[1], homeScore: '', awayScore: '', played: false, round: 0 };
+    });
+
+    // Fix round assignment
+    Object.keys(rounds).forEach(ri => {
+      rounds[ri].forEach(mid => {
+        if (matches[mid]) matches[mid].round = parseInt(ri);
+      });
+    });
+
+    db.ref('tournaments/' + currentTournament).update({
+      status: 'active',
+      matches: matches,
+      rounds: rounds,
+      playerNames: playerNames,
+      startedAt: Date.now()
+    }).then(() => {
+      showToast('🎉 البطولة بدأت!');
+      enterTournament(currentTournament);
+    });
+  });
+}
+
+// ===================== TOURNAMENT VIEW =====================
+function enterTournament(code) {
+  document.getElementById('lobby-tab').classList.add('hidden');
+  document.getElementById('app-tabs').classList.remove('hidden');
+
+  unsubscribe = db.ref('tournaments/' + code).on('value', snap => {
+    tournamentData = snap.val();
+    if (!tournamentData) return;
+
+    document.getElementById('trophyNameDisplay').textContent = tournamentData.name || '';
+    document.getElementById('infoName').textContent = tournamentData.name || '-';
+    document.getElementById('infoCode').textContent = tournamentData.code || '-';
+    document.getElementById('infoHost').textContent = tournamentData.host || '-';
+    document.getElementById('infoType').textContent = tournamentData.doubleRound ? 'ذهاب وإياب' : 'دور واحد';
+
+    renderSchedule();
+    updateStandings();
+    renderAppPlayers();
+    updateStats();
+  });
+}
+
+function renderSchedule() {
+  const tbody = document.getElementById('scheduleBody');
+  const filterRow = document.getElementById('playerFilter');
+  const matches = tournamentData.matches || {};
+  const matchList = Object.values(matches);
+  const players = tournamentData.playerNames || [];
+
+  if (matchList.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty-state">لا توجد مباريات</td></tr>';
+    filterRow.innerHTML = '';
+    return;
+  }
+
+  filterRow.innerHTML = `
+    <div class="filter-btn ${currentFilter === 'all' ? 'active' : ''}" onclick="setFilter('all')">الكل</div>
+    ${players.map(p => `
+      <div class="filter-btn ${currentFilter === p ? 'active' : ''}" onclick="setFilter('${p}')">${p}</div>
+    `).join('')}
+  `;
+
+  let display = matchList;
+  if (currentFilter !== 'all') {
+    display = matchList.filter(m => m.home === currentFilter || m.away === currentFilter);
+  }
+
+  tbody.innerHTML = display.map(m => {
+    const h1 = currentFilter !== 'all' && m.home === currentFilter;
+    const h2 = currentFilter !== 'all' && m.away === currentFilter;
+    return `
+    <tr>
+      <td class="match-num">${m.id + 1}</td>
+      <td class="round-cell">${(m.round || 0) + 1}</td>
+      <td class="team-cell ${h1 ? 'player-highlight' : ''}">${m.home}</td>
+      <td class="vs-cell">VS</td>
+      <td class="team-cell ${h2 ? 'player-highlight' : ''}">${m.away}</td>
+      <td>
+        <input type="number" min="0" value="${m.homeScore !== '' ? m.homeScore : ''}"
+          onchange="updateScore(${m.id}, 'home', this.value)" placeholder="-">
+        <span style="color:#666;">-</span>
+        <input type="number" min="0" value="${m.awayScore !== '' ? m.awayScore : ''}"
+          onchange="updateScore(${m.id}, 'away', this.value)" placeholder="-">
+      </td>
+      <td><span class="status-dot ${m.played ? 'status-done' : 'status-pending'}"></span></td>
+    </tr>
+  `}).join('');
+}
+
+function setFilter(player) {
+  currentFilter = player;
+  renderSchedule();
+}
+
+function updateScore(matchId, side, value) {
+  if (!currentTournament || !db) return;
+  const val = parseInt(value);
+  if (isNaN(val) || val < 0) return;
+
+  const update = {};
+  update['tournaments/' + currentTournament + '/matches/' + matchId + '/' + (side === 'home' ? 'homeScore' : 'awayScore')] = val;
+
+  db.ref().update(update).then(() => {
+    const m = tournamentData.matches[matchId];
+    const hs = side === 'home' ? val : (m.homeScore !== '' ? m.homeScore : '');
+    const as = side === 'away' ? val : (m.awayScore !== '' ? m.awayScore : '');
+    if (hs !== '' && as !== '' && !m.played) {
+      db.ref('tournaments/' + currentTournament + '/matches/' + matchId + '/played').set(true);
+    }
+  });
+}
+
+function updateStats() {
+  const matches = Object.values(tournamentData.matches || {});
+  const total = matches.length;
+  const played = matches.filter(m => m.played).length;
+  document.getElementById('totalMatches').textContent = total;
+  document.getElementById('playedMatches').textContent = played;
+  document.getElementById('remainingMatches').textContent = total - played;
+}
+
+function updateStandings() {
+  const matches = Object.values(tournamentData.matches || {});
+  const players = tournamentData.playerNames || [];
+  const stats = {};
+  players.forEach(p => stats[p] = { played: 0, won: 0, drawn: 0, lost: 0, points: 0, gf: 0, ga: 0 });
+
+  matches.filter(m => m.played).forEach(m => {
+    const h = stats[m.home], a = stats[m.away];
+    h.played++; a.played++;
+    h.gf += m.homeScore || 0; h.ga += m.awayScore || 0;
+    a.gf += m.awayScore || 0; a.ga += m.homeScore || 0;
+
+    if (m.homeScore > m.awayScore) { h.won++; h.points += 3; a.lost++; }
+    else if (m.homeScore < m.awayScore) { a.won++; a.points += 3; h.lost++; }
+    else { h.drawn++; a.drawn++; h.points++; a.points++; }
+  });
+
+  const sorted = Object.entries(stats).sort((a, b) => {
+    if (b[1].points !== a[1].points) return b[1].points - a[1].points;
+    const gdA = a[1].gf - a[1].ga;
+    const gdB = b[1].gf - b[1].ga;
+    if (gdB !== gdA) return gdB - gdA;
+    return b[1].gf - a[1].gf;
+  });
+
+  const tbody = document.getElementById('standingsBody');
+  tbody.innerHTML = sorted.map((s, i) => `
+    <tr>
+      <td class="rank">${i + 1}</td>
+      <td style="text-align:right;">${i === 0 ? '<span class="winner-badge">👑</span>' : ''}${s[0]}</td>
+      <td>${s[1].played}</td>
+      <td>${s[1].won}</td>
+      <td>${s[1].drawn}</td>
+      <td>${s[1].lost}</td>
+      <td class="points">${s[1].points}</td>
+    </tr>
+  `).join('');
+
+  const totalGoals = matches.filter(m => m.played).reduce((sum, m) => sum + (m.homeScore || 0) + (m.awayScore || 0), 0);
+  const avgGoals = matches.filter(m => m.played).length > 0 ? (totalGoals / matches.filter(m => m.played).length).toFixed(1) : 0;
+  const topScorer = sorted.length > 0 ? sorted[0][0] : '-';
+
+  document.getElementById('quickStats').innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-box"><div class="value">${totalGoals}</div><div class="label">الأهداف</div></div>
+      <div class="stat-box"><div class="value">${avgGoals}</div><div class="label">متوسط/مباراة</div></div>
+      <div class="stat-box"><div class="value" style="font-size:1rem;">${topScorer}</div><div class="label">المتصدر</div></div>
+    </div>
+  `;
+}
+
+function renderAppPlayers() {
+  const players = tournamentData.players || {};
+  const list = Object.values(players);
+  document.getElementById('appPlayerList').innerHTML = list.map(p => `
+    <div class="player-chip">
+      ${p.name} ${p.name === myName ? '(أنت)' : ''}
+      ${p.name === tournamentData.host ? '<span class="host">👑منظم</span>' : ''}
+    </div>
+  `).join('');
+}
+
+function leaveTournament() {
+  if (unsubscribe) {
+    db.ref('tournaments/' + currentTournament).off('value');
+    unsubscribe = null;
+  }
+  if (currentTournament && myName) {
+    db.ref('tournaments/' + currentTournament + '/players/' + myName).remove();
+  }
+  currentTournament = null;
+  myName = '';
+  isHost = false;
+  tournamentData = null;
+  currentFilter = 'all';
+
+  document.getElementById('app-tabs').classList.add('hidden');
+  document.getElementById('lobby-tab').classList.add('hidden');
+  document.getElementById('login-tab').classList.remove('hidden');
+  document.getElementById('trophyNameDisplay').textContent = '';
+  showToast('تم الخروج');
+}
+
+// Check connection
+db.ref('.info/connected').on('value', snap => {
+  const el = document.getElementById('connStatus');
+  if (snap.val() === true) {
+    el.innerHTML = '<span class="online">● متصل</span>';
+  } else {
+    el.innerHTML = '<span class="offline">● غير متصل</span>';
+  }
+});
+</script>
+</body>
+</html>
